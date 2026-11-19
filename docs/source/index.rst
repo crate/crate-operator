@@ -15,6 +15,7 @@ CrateDB_ inside Kubernetes_.
    dc-util
    crd-reference
    openshift
+   kubernetes-maintenance
    upgrading-exporters
    development
    changelog
