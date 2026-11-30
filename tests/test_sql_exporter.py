@@ -407,6 +407,17 @@ async def test_image_that_cannot_be_pulled_is_reverted_without_waiting(apis, rea
     }
 
 
+async def test_pull_error_between_backoffs_is_reverted_without_waiting(apis):
+    apis.core.read_namespaced_pod.return_value = make_pod(
+        image=NEW_IMAGE, ready=False, waiting_reason="ErrImagePull"
+    )
+
+    with pytest.raises(kopf.PermanentError):
+        await sql_exporter.update_pod("ns", make_pod(), NEW_IMAGE, NEW_HASH, LOGGER)
+
+    assert apis.core.read_namespaced_pod.await_count == 1
+
+
 async def test_image_that_is_being_pulled_is_waited_for(apis):
     apis.core.read_namespaced_pod.side_effect = [
         make_pod(image=NEW_IMAGE, ready=False, waiting_reason="ContainerCreating"),

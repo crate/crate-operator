@@ -59,7 +59,14 @@ RESTART_TIMEOUT = 300
 POLL_INTERVAL = 5
 EXEC_TIMEOUT = 30
 #: Waiting reasons of a container that will not start without outside help.
-IMAGE_PULL_FAILURES = {"ImagePullBackOff", "InvalidImageName", "ErrImageNeverPull"}
+#: The kubelet alternates between ErrImagePull and ImagePullBackOff, so a poll
+#: can miss the latter for the whole timeout.
+IMAGE_PULL_FAILURES = {
+    "ErrImagePull",
+    "ImagePullBackOff",
+    "InvalidImageName",
+    "ErrImageNeverPull",
+}
 
 _update_slots: Optional[asyncio.Semaphore] = None
 
