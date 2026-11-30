@@ -5,6 +5,10 @@ Changelog
 Unreleased
 ----------
 
+* Added the ``operator.cloud.crate.io/sql-exporter-auto-update`` annotation.
+  Set to ``"false"`` on a CrateDB resource, it keeps the SQL exporter auto
+  update away from that cluster.
+
 2.66.1 (2026-11-24)
 -------------------
 

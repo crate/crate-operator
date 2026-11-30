@@ -75,6 +75,14 @@ The automatic update is not available on OpenShift, where the operator is not
 allowed to run commands in pods. See :doc:`openshift`, and use the manual
 procedure below.
 
+To keep a cluster out of the automatic update, set the annotation
+``operator.cloud.crate.io/sql-exporter-auto-update`` to ``"false"`` on its
+CrateDB resource. The operator then leaves its ConfigMap, pods and
+StatefulSets alone, for example because the ConfigMap has settings of its own,
+which the update would replace with the ones the operator ships. Remove the
+annotation, or set it to ``"true"``, and restart the operator to bring the
+cluster up to date.
+
 Clusters that are already up to date are left alone. At most
 :envvar:`SQL_EXPORTER_UPDATE_CONCURRENCY` clusters are updated at the same
 time; the others wait for their turn.
