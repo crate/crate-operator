@@ -216,7 +216,8 @@ expected to use upper case letters and must be prefixed with
    :ref:`upgrading-sql-exporter-automatically`.
 
    The default value is ``false``, also in the Helm chart. It has no effect
-   when :envvar:`CLOUD_PROVIDER` is ``openshift``.
+   when :envvar:`CLOUD_PROVIDER` is ``openshift``. A cluster can opt out with
+   an annotation, see :ref:`upgrading-sql-exporter-automatically`.
 
 .. envvar:: SQL_EXPORTER_UPDATE_CONCURRENCY
 
