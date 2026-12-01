@@ -58,7 +58,7 @@ setup(
         "prometheus_client==0.26.0",
         "aiohttp==3.14.5",
         "verlib2==26.2",
-        "wrapt==2.5.1",
+        "wrapt==2.5.2",
         "python-json-logger==4.2.0",
         "httpx==0.28.1",
     ],
