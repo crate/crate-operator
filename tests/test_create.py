@@ -19,7 +19,11 @@
 # with Crate these terms will supersede the license and you may use the
 # software solely pursuant to the terms of the relevant commercial agreement.
 
+import hashlib
 import logging
+import os
+import platform
+import shutil
 import string
 import subprocess
 from os import walk
@@ -40,6 +44,7 @@ from crate.operator.constants import (
     API_GROUP,
     DATA_PVC_NAME_PREFIX,
     DCUTIL_FILESERVER_URL,
+    DECOMMISSION_TIMEOUT,
     GRAND_CENTRAL_PROMETHEUS_PORT,
     GRAND_CENTRAL_RESOURCE_PREFIX,
     LABEL_COMPONENT,
@@ -64,6 +69,7 @@ from crate.operator.create import (
     get_cluster_resource_limits,
     get_cluster_resource_requests,
     get_data_service,
+    get_dcutil_lifecycle,
     get_discovery_service,
     get_owner_references,
     get_pod_disruption_budget,
@@ -378,6 +384,102 @@ class TestStatefulSetContainers:
             "limits": {"cpu": str(cpus), "memory": memory},
             "requests": {"cpu": str(cpus), "memory": memory},
         }
+
+
+class TestDcUtilLifecycle:
+    @pytest.mark.parametrize("has_ssl, proto", [(True, "https"), (False, "http")])
+    def test_proto_matches_ssl(self, has_ssl, proto):
+        lifecycle = get_dcutil_lifecycle(has_ssl)
+        post_start = lifecycle.post_start._exec.command[2]
+        pre_stop = lifecycle.pre_stop._exec.command[2]
+        assert f"--reset-routing --proto {proto} || true" in post_start
+        assert "--min-availability PRIMARIES" in pre_stop
+        assert f"--proto {proto} || true" in pre_stop
+
+    def test_default_base_url(self):
+        lifecycle = get_dcutil_lifecycle(True)
+        for handler in (lifecycle.post_start, lifecycle.pre_stop):
+            assert (
+                f"DCUTIL_BASE_URL={DCUTIL_FILESERVER_URL} &&"
+                in handler._exec.command[2]
+            )
+
+    def test_custom_base_url(self):
+        url = "https://artifacts.example.com/dc_util/v1.2.3"
+        with mock.patch.object(config, "DCUTIL_BASE_URL", url):
+            lifecycle = get_dcutil_lifecycle(False)
+        for handler in (lifecycle.post_start, lifecycle.pre_stop):
+            command = handler._exec.command[2]
+            assert f"DCUTIL_BASE_URL={url} &&" in command
+            assert DCUTIL_FILESERVER_URL not in command
+
+    @staticmethod
+    def _serve_fake_dcutil(files, *, binary=True, checksum=True, valid=True):
+        """
+        Put a fake dc_util and its checksum into ``files``. The fake writes its
+        arguments to the file in ``$OUT``, so a test can see whether it ran.
+        """
+        files.mkdir()
+        name = f"dc_util-linux-{platform.machine()}"
+        content = '#!/bin/sh\necho "args: $*" > "$OUT"\n'
+        if binary:
+            (files / name).write_text(content)
+        if checksum:
+            digest_of = content if valid else "something else"
+            digest = hashlib.sha256(digest_of.encode()).hexdigest()
+            (files / f"{name}.sha256").write_text(f"{digest}  {name}\n")
+
+    @staticmethod
+    def _run(command, tmp_path):
+        workdir = tmp_path / "work"
+        workdir.mkdir()
+        out = tmp_path / "out.txt"
+        result = subprocess.run(
+            command, cwd=workdir, env={**os.environ, "OUT": str(out)}
+        )
+        return result, out
+
+    @pytest.mark.skipif(shutil.which("curl") is None, reason="needs curl")
+    def test_command_downloads_verifies_and_runs(self, tmp_path):
+        files = tmp_path / "files"
+        self._serve_fake_dcutil(files)
+        with mock.patch.object(config, "DCUTIL_BASE_URL", f"file://{files}"):
+            command = get_dcutil_lifecycle(False).pre_stop._exec.command
+
+        result, out = self._run(command, tmp_path)
+
+        assert result.returncode == 0
+        assert out.read_text() == (
+            "args: --min-availability PRIMARIES "
+            f"--timeout {DECOMMISSION_TIMEOUT} --proto http\n"
+        )
+
+    @pytest.mark.skipif(shutil.which("curl") is None, reason="needs curl")
+    @pytest.mark.parametrize(
+        "served",
+        [
+            pytest.param({"binary": False, "checksum": False}, id="nothing"),
+            pytest.param({"binary": False}, id="no-binary"),
+            pytest.param({"checksum": False}, id="no-checksum"),
+            pytest.param({"valid": False}, id="wrong-checksum"),
+        ],
+    )
+    def test_command_succeeds_but_skips_dcutil_when_a_step_fails(
+        self, tmp_path, served
+    ):
+        # The hook must never fail the pod, so the exit code is always 0. That
+        # alone proves nothing, as ``|| true`` hides any error. What matters is
+        # that the chain stops at the failing step and dc_util never runs: the
+        # fake below writes $OUT when it runs, as the test above shows.
+        files = tmp_path / "files"
+        self._serve_fake_dcutil(files, **served)
+        with mock.patch.object(config, "DCUTIL_BASE_URL", f"file://{files}"):
+            command = get_dcutil_lifecycle(True).post_start._exec.command
+
+        result, out = self._run(command, tmp_path)
+
+        assert result.returncode == 0
+        assert not out.exists()
 
 
 class TestStatefulSetCrateCommand:
@@ -981,7 +1083,7 @@ class TestStatefulSetCrateEnv:
                 }
             },
         }
-        (e_heap_size, e_java_opts, e_key_pw, e_pw) = get_statefulset_crate_env(
+        e_heap_size, e_java_opts, e_key_pw, e_pw = get_statefulset_crate_env(
             node_spec, 1234, 5678, ssl
         )
         assert e_heap_size.name == "CRATE_HEAP_SIZE"
@@ -1266,7 +1368,7 @@ class TestStatefulSet:
         assert post_start_cmd[1] == "-c"
         assert "ARCH=$(uname -m)" in post_start_cmd[2]
         assert DCUTIL_FILESERVER_URL in post_start_cmd[2]
-        assert "--reset-routing" in post_start_cmd[2]
+        assert "--reset-routing --proto https" in post_start_cmd[2]
 
         # Verify preStop contains dcutil download and decommission
         pre_stop_cmd = crate_container.lifecycle.pre_stop._exec.command
@@ -1276,6 +1378,7 @@ class TestStatefulSet:
         assert "ARCH=$(uname -m)" in pre_stop_cmd[2]
         assert DCUTIL_FILESERVER_URL in pre_stop_cmd[2]
         assert "--min-availability PRIMARIES" in pre_stop_cmd[2]
+        assert "--proto https" in pre_stop_cmd[2]
 
 
 class TestServiceModels:

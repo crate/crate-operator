@@ -64,6 +64,36 @@ rescheduled and re-executed. That allows for the sub-handler to be called
 multiple times and allows for the operator to be restarted in the mean time, as
 it continues where it left of.
 
+.. _concepts-dc-util:
+
+Graceful node shutdown (dc_util)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The operator adds a ``preStop`` and a ``postStart`` hook to every CrateDB pod.
+They run ``dc_util``, a small tool from the ``utils/dc_util`` directory of the
+operator repository. Before Kubernetes stops a pod, ``dc_util`` drains the
+node with ``ALTER CLUSTER DECOMMISSION``: running queries finish, and the
+primary shards of the node become available on other nodes first. This applies
+to every pod termination, also when Kubernetes drains a node for maintenance.
+
+The hooks download ``dc_util`` when they run, from the location set in
+:envvar:`DCUTIL_BASE_URL`. The default location only exists in CrateDB Cloud.
+
+.. important::
+
+   Crate.io doesn't publish ``dc_util`` binaries for self-hosted
+   installations. To use it, build ``dc_util`` yourself, host it, and point
+   :envvar:`DCUTIL_BASE_URL` to it. See :doc:`dc-util` for the steps.
+
+   Without ``dc_util``, the hooks do nothing, and pods start and stop as
+   usual. A rolling restart still works: the operator restarts one node at a
+   time and waits for the cluster to be healthy again in between. But the
+   node stops without draining first. Tables with replicas stay available,
+   though queries running on the node at that moment can fail. Tables without
+   replicas are unavailable until the node is back.
+
+The hooks are skipped on OpenShift (see :doc:`openshift`).
+
 
 Cluster Scaling
 ---------------

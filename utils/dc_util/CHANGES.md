@@ -79,6 +79,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`--reset-routing` ignored `--proto`**
+  - The postStart reset always used `https`, so it failed on clusters without TLS and left the
+    routing allocation that the preStop hook had set
+
 - **PostStart reset left a transient value behind**
   - The reset was `SET GLOBAL TRANSIENT "cluster.routing.allocation.enable" = 'all'`, which is a
     write and not a reset, so a transient entry stayed after the restart
