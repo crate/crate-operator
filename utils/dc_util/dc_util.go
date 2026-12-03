@@ -434,7 +434,7 @@ func waitForClusterReadiness(proto string, timeout time.Duration, dryRun bool) e
 }
 
 // handleResetRouting handles the PostStart reset-routing functionality
-func handleResetRouting(hostname string, dryRun bool, lockFile string) error {
+func handleResetRouting(hostname, proto string, dryRun bool, lockFile string) error {
 	log.Printf("Starting reset-routing mode for hostname: %s", hostname)
 
 	// Determine if we are running in-cluster or using kubeconfig
@@ -537,7 +537,6 @@ func handleResetRouting(hostname string, dryRun bool, lockFile string) error {
 	log.Printf("Lock file found at %s, proceeding with routing allocation reset", lockFile)
 
 	// Wait for cluster readiness
-	proto := defaultProto
 	if err := waitForClusterReadiness(proto, postStartTimeout, dryRun); err != nil {
 		log.Printf("Cluster readiness check failed: %v - allowing pod startup", err)
 		// Remove lock file even on failure to prevent retry loops
@@ -892,7 +891,7 @@ func main() {
 
 	if resetRouting {
 		log.SetPrefix("ResetRouting: ")
-		if err := handleResetRouting(hostname, dryRun, lockFile); err != nil {
+		if err := handleResetRouting(hostname, proto, dryRun, lockFile); err != nil {
 			log.Fatalf("Error: %v", err)
 		}
 	} else {
