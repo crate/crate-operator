@@ -17,6 +17,12 @@ Unreleased
   Set to ``"false"`` on a CrateDB resource, it keeps the SQL exporter auto
   update away from that cluster.
 
+* Added the ``DCUTIL_BASE_URL`` setting for the download location of
+  ``dc_util``. Self-hosted installations can now build and host ``dc_util``
+  themselves.
+
+* Fixed the ``dc_util`` lifecycle hooks on clusters without TLS.
+
 2.66.1 (2026-11-24)
 -------------------
 

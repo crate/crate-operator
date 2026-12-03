@@ -140,6 +140,19 @@ expected to use upper case letters and must be prefixed with
    creation events back to the webhook URL. This variable needs to point to a
    Docker image *and* tag to use it for the exporter and CronJob.
 
+.. envvar:: DCUTIL_BASE_URL
+
+   The base URL the ``postStart`` and ``preStop`` hooks of the CrateDB pods
+   download the ``dc_util`` binary from. ``dc_util`` drains a node gracefully
+   (``ALTER CLUSTER DECOMMISSION``) before Kubernetes stops its pod. The hooks
+   download ``<url>/dc_util-linux-<arch>`` and
+   ``<url>/dc_util-linux-<arch>.sha256``, where ``<arch>`` is the output of
+   ``uname -m`` (e.g. ``x86_64`` or ``aarch64``). Any URL that ``curl`` can
+   fetch from inside the pods works.
+
+   The operator writes the hooks when it creates a StatefulSet. A changed
+   value applies to new StatefulSets only.
+
 .. envvar:: DEBUG_VOLUME_SIZE
 
    The volume size for the ``PersistentVolume`` that is used as a storage

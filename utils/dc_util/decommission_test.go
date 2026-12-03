@@ -1194,6 +1194,27 @@ func TestHasPostStartHookWithResetRouting(t *testing.T) {
 			expected: true,
 		},
 		{
+			name: "StatefulSet with the operator's hard-coded URL postStart hook",
+			sts: stsWithPostStartCommand("ARCH=$(uname -m) &&\n" +
+				"curl -sLO http://dc-util-fileserver.dcutil.svc.cluster.local/latest/dc_util-linux-${ARCH} &&\n" +
+				"curl -sLO http://dc-util-fileserver.dcutil.svc.cluster.local/latest/dc_util-linux-${ARCH}.sha256 &&\n" +
+				"sha256sum -c dc_util-linux-${ARCH}.sha256 &&\n" +
+				"chmod +x dc_util-linux-${ARCH} &&\n" +
+				"./dc_util-linux-${ARCH} --reset-routing || true"),
+			expected: true,
+		},
+		{
+			name: "StatefulSet with the operator's configurable URL postStart hook",
+			sts: stsWithPostStartCommand("DCUTIL_BASE_URL=https://artifacts.example.com/dc_util &&\n" +
+				"ARCH=$(uname -m) &&\n" +
+				"curl -fsSLO \"${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}\" &&\n" +
+				"curl -fsSLO \"${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}.sha256\" &&\n" +
+				"sha256sum -c dc_util-linux-${ARCH}.sha256 &&\n" +
+				"chmod +x dc_util-linux-${ARCH} &&\n" +
+				"./dc_util-linux-${ARCH} --reset-routing --proto http || true"),
+			expected: true,
+		},
+		{
 			name: "StatefulSet with postStart hook containing dc_util but not --reset-routing",
 			sts: &appsv1.StatefulSet{
 				Spec: appsv1.StatefulSetSpec{
@@ -1963,4 +1984,27 @@ func replicaValue(replicas *int32) string {
 		return "nil"
 	}
 	return fmt.Sprintf("%d", *replicas)
+}
+
+func stsWithPostStartCommand(script string) *appsv1.StatefulSet {
+	return &appsv1.StatefulSet{
+		Spec: appsv1.StatefulSetSpec{
+			Template: corev1.PodTemplateSpec{
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{
+						{
+							Name: "crate",
+							Lifecycle: &corev1.Lifecycle{
+								PostStart: &corev1.LifecycleHandler{
+									Exec: &corev1.ExecAction{
+										Command: []string{"/bin/sh", "-c", script},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
 }

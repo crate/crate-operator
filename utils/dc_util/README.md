@@ -6,6 +6,10 @@ to use a preStop hook and issue an `alter cluster decommission` for that node.
 
 The cratedb Documentation explains the rolling restart process here: https://cratedb.com/docs/guide/admin/upgrade/rolling.html
 
+> **Self-hosted installations:** crate-operator adds the dc_util hooks to every
+> CrateDB pod. To build and host dc_util yourself and point the operator to it, see
+> [Graceful Node Shutdown on Self-Hosted Installations](../../docs/source/dc-util.rst).
+
 ## Recent Updates
 
 **🎉 NEW FEATURES:**
@@ -64,7 +68,10 @@ with _TERMINATING_ the containers/pod.
 
 ## Complete Configuration with Both Hooks (Recommended)
 
-For full routing allocation management and decommissioning:
+For full routing allocation management and decommissioning. This is the
+format crate-operator writes, with `DCUTIL_BASE_URL` set to where the
+binaries are hosted (see `CRATEDB_OPERATOR_DCUTIL_BASE_URL`). Use
+`--proto https` in both hooks if the cluster has TLS enabled:
 
 ```yaml
 image: crate:5.8.3
@@ -74,31 +81,33 @@ lifecycle:
       command:
         - /bin/sh
         - -c
-        - |
+        - |-
+          DCUTIL_BASE_URL=https://artifacts.example.com/dc_util &&
           ARCH=$(uname -m) &&
-          curl -sLO {base_url}/dc_util-linux-${{ARCH}} &&
-          curl -sLO {base_url}/dc_util-linux-${{ARCH}}.sha256 &&
-          sha256sum -c dc_util-linux-${{ARCH}}.sha256 &&
-          chmod +x dc_util-linux-${{ARCH}} &&
-          ./dc_util-linux-${{ARCH}} --reset-routing || true
+          curl -fsSLO "${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}" &&
+          curl -fsSLO "${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}.sha256" &&
+          sha256sum -c dc_util-linux-${ARCH}.sha256 &&
+          chmod +x dc_util-linux-${ARCH} &&
+          ./dc_util-linux-${ARCH} --reset-routing --proto http || true
   preStop:
     exec:
-      comm<and:
+      command:
         - /bin/sh
         - -c
-        - |
+        - |-
+          DCUTIL_BASE_URL=https://artifacts.example.com/dc_util &&
           ARCH=$(uname -m) &&
-          curl -sLO {base_url}/dc_util-linux-${{ARCH}} &&
-          curl -sLO {base_url}/dc_util-linux-${{ARCH}}.sha256 &&
-          sha256sum -c dc_util-linux-${{ARCH}}.sha256 &&
-          chmod +x dc_util-linux-${{ARCH}} &&
-          ./dc_util-linux-${{ARCH}} --min-availability PRIMARIES || true
+          curl -fsSLO "${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}" &&
+          curl -fsSLO "${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}.sha256" &&
+          sha256sum -c dc_util-linux-${ARCH}.sha256 &&
+          chmod +x dc_util-linux-${ARCH} &&
+          ./dc_util-linux-${ARCH} --min-availability PRIMARIES --timeout 720s --proto http || true
 terminationGracePeriodSeconds: 7230
 ```
 
-**Architecture Detection**: Both configurations automatically detect the CPU architecture (x86_64/amd64 or aarch64/arm64) and download the appropriate binary. This ensures compatibility across different Kubernetes node architectures without manual configuration.
+**Architecture Detection**: Both hooks download the binary whose name ends in the output of `uname -m`, i.e. `dc_util-linux-x86_64` or `dc_util-linux-aarch64`.
 
-**Note**: The `|| true` in the postStart hook prevents container failures if dc_util encounters issues during startup.
+**Note**: The `|| true` makes both hooks always exit successfully, also when the download fails. Without it, a failing postStart hook kills the container.
 
 ## Understanding terminationGracePeriodSeconds
 
@@ -135,15 +144,17 @@ Set `terminationGracePeriodSeconds` generously (e.g., 7200s) and configure sensi
 
 **Important**: Avoid excessively long timeouts as they can delay restarts, especially when stuck queries in `sys.jobs` prevent clean shutdown but will eventually time out anyway.
 
-In this example, the binary is loaded from the GitHub repo as part of the pod's termination process. In case one of these commands fails, `kubelet` continues with SIGTERM immediately.
+In this example, the binary is downloaded as part of the pod's termination process. In case one of these commands fails, `kubelet` continues with SIGTERM immediately.
 
 # How to build it?
 
 ```shell
-GOOS=linux go build -o dc_util  dc_util.go
-GOOS=linux GOARCH=amd64 go build -o dc_util-linux-amd64 dc_util.go
-shasum -a 256 dc_util
+GOOS=linux GOARCH=amd64 go build -o dc_util-linux-x86_64 dc_util.go
+GOOS=linux GOARCH=arm64 go build -o dc_util-linux-aarch64 dc_util.go
+for f in dc_util-linux-x86_64 dc_util-linux-aarch64; do sha256sum "$f" > "$f.sha256"; done
 ```
+
+The file names must match what the hooks download (`uname -m` on the node). Build from the same release tag as the operator you run.
 
 This builds the binary for `Linux` in case you are building it on MacOS. For simplifying the testing `--dry-run` is availble. dc_util only works in kubernetes, as it relies on the Kubernetes API to interact with the cluster.
 
@@ -249,7 +260,7 @@ spec:
 Legacy note: Previously, you could not see PreStop hook log output as it wasn't logged to STDOUT where you would expect it.
 
 ```
-bash-5.2# ./dc_util-linux-amd64 -min-availability PRIMARIES -timeout 120s
+bash-5.2# ./dc_util-linux-x86_64 -min-availability PRIMARIES -timeout 120s
 Decommissioner: 2025/10/09 17:16:46 Using in-cluster configuration
 Decommissioner: 2025/10/09 17:16:46 Parsing hostname: crate-data-hot-d84c10e6-d8fb-4d10-bf60-f9f2ea919a73-2
 Decommissioner: 2025/10/09 17:16:46 Extracted CrateDB node name: data-hot-2
@@ -277,7 +288,7 @@ Decommissioner: 2025/10/09 17:16:48 Process 1 is still running (check count: 0)
 For testing purposes, you can use the `--dry-run` flag to simulate the decommission process without actually sending SQL commands to the CrateDB node:
 
 ```bash
-./dc_util-linux-amd64 --dry-run -min-availability PRIMARIES -timeout 120s
+./dc_util-linux-x86_64 --dry-run -min-availability PRIMARIES -timeout 120s
 ```
 
 ### Sample Dry-Run Logs
@@ -317,50 +328,10 @@ dc_util now supports a postStart hook mode to automatically restore routing allo
 
 ### Usage in postStart Hook:
 
-```yaml
-spec:
-  template:
-    spec:
-      containers:
-        - name: crate
-          lifecycle:
-            postStart:
-              exec:
-                command:
-                  - /bin/sh
-                  - -c
-                  - |
-                    ARCH=$(uname -m)
-                    case $ARCH in
-                      x86_64) BINARY_ARCH="amd64" ;;
-                      aarch64) BINARY_ARCH="arm64" ;;
-                      *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
-                    esac
-
-                    curl --insecure -sLO https://example.com/dc_util-linux-${BINARY_ARCH}
-                    curl --insecure -sLO https://example.com/dc_util-linux-${BINARY_ARCH}.sha256
-                    sha256sum -c dc_util-linux-${BINARY_ARCH}.sha256
-                    chmod u+x dc_util-linux-${BINARY_ARCH}
-                    ./dc_util-linux-${BINARY_ARCH} --reset-routing || true
-            preStop:
-              exec:
-                command:
-                  - /bin/sh
-                  - -c
-                  - |
-                    ARCH=$(uname -m)
-                    case $ARCH in
-                      x86_64) BINARY_ARCH="amd64" ;;
-                      aarch64) BINARY_ARCH="arm64" ;;
-                      *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
-                    esac
-
-                    curl --insecure -sLO https://example.com/dc_util-linux-${BINARY_ARCH}
-                    curl --insecure -sLO https://example.com/dc_util-linux-${BINARY_ARCH}.sha256
-                    sha256sum -c dc_util-linux-${BINARY_ARCH}.sha256
-                    chmod u+x dc_util-linux-${BINARY_ARCH}
-                    ./dc_util-linux-${BINARY_ARCH} --min-availability PRIMARIES
-```
+Add `--reset-routing` in the postStart hook, and keep the preStop hook, as
+shown in [Complete Configuration with Both Hooks](#complete-configuration-with-both-hooks-recommended).
+The preStop process only restricts the routing allocation if it finds this
+postStart hook in the StatefulSet.
 
 **Important postStart Hook Failure Behavior**: postStart hooks are **NOT failsafe** - if any command fails, Kubernetes kills the container, causing CrashLoopBackOff. The `|| true` at the end is crucial to prevent this:
 

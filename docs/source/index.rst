@@ -12,6 +12,7 @@ CrateDB_ inside Kubernetes_.
    configuration
    architecture
    concepts
+   dc-util
    crd-reference
    openshift
    upgrading-exporters
