@@ -60,7 +60,7 @@ setup(
         "verlib2==26.2",
         "wrapt==2.5.2",
         "python-json-logger==4.2.0",
-        "httpx==0.28.1",
+        "httpx==0.29.0",
     ],
     extras_require={
         "docs": [
