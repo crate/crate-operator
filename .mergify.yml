@@ -15,7 +15,7 @@ queue_rules:
     queue_conditions:
       - label=ready-to-merge
       - '#approved-reviews-by>=1'
-      - status-success=lint
-      - status-success=docs
-      - status-success=test
-      - status-success=docs/readthedocs.org:crate-operator
+      - check-success=lint
+      - check-success=docs
+      - check-success=test
+      - check-success=docs/readthedocs.org:crate-operator
