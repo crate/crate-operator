@@ -5,6 +5,9 @@ Changelog
 Unreleased
 ----------
 
+* Documented how to upgrade or replace Kubernetes nodes running CrateDB
+  safely.
+
 2.66.1 (2026-11-24)
 -------------------
 
