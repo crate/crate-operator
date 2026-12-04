@@ -5,6 +5,12 @@ Changelog
 Unreleased
 ----------
 
+* Added the ``DCUTIL_BASE_URL`` setting for the download location of
+  ``dc_util``. Self-hosted installations can now build and host ``dc_util``
+  themselves.
+
+* Fixed the ``dc_util`` lifecycle hooks on clusters without TLS.
+
 2.66.1 (2026-11-24)
 -------------------
 

@@ -26,7 +26,7 @@ from typing import List, Optional
 import bitmath
 from kubernetes_asyncio.config.kube_config import ENV_KUBECONFIG_PATH_SEPARATOR
 
-from crate.operator.constants import CloudProvider
+from crate.operator.constants import DCUTIL_FILESERVER_URL, CloudProvider
 from crate.operator.exceptions import ConfigurationError
 
 UNDEFINED = object()
@@ -75,6 +75,10 @@ class Config:
 
     #: The Docker image that contains CrateControl sidecar.
     CRATE_CONTROL_IMAGE: Optional[str] = None
+
+    #: Base URL the ``preStop`` and ``postStart`` hooks download the dc_util
+    #: binaries from.
+    DCUTIL_BASE_URL: str = DCUTIL_FILESERVER_URL
 
     #: The volume size for the ``PersistentVolume`` that is used as a storage
     #: location for Java heap dumps.
@@ -276,6 +280,14 @@ class Config:
         self.CRATE_CONTROL_IMAGE = self.env(
             "CRATE_CONTROL_IMAGE", default=self.CRATE_CONTROL_IMAGE
         )
+
+        self.DCUTIL_BASE_URL = self.env(
+            "DCUTIL_BASE_URL", default=self.DCUTIL_BASE_URL
+        ).rstrip("/")
+        if not self.DCUTIL_BASE_URL:
+            raise ConfigurationError(
+                f"Invalid {self._prefix}DCUTIL_BASE_URL=''. Must not be empty."
+            )
 
         debug_volume_size = self.env(
             "DEBUG_VOLUME_SIZE", default=str(self.DEBUG_VOLUME_SIZE)

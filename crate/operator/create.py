@@ -22,6 +22,7 @@
 import logging
 import math
 import pkgutil
+import shlex
 import warnings
 from typing import Any, Dict, List, Optional
 
@@ -99,7 +100,6 @@ from crate.operator.constants import (
     API_GROUP,
     CRATE_CONTROL_PORT,
     DATA_PVC_NAME_PREFIX,
-    DCUTIL_FILESERVER_URL,
     DECOMMISSION_TIMEOUT,
     GC_USER_SECRET_NAME,
     LABEL_COMPONENT,
@@ -327,6 +327,57 @@ def get_topology_spread(
     return topology_spread
 
 
+def get_dcutil_command(dcutil_args: str) -> List[str]:
+    """
+    Return the command of a lifecycle hook that downloads dc_util, verifies
+    its checksum and runs it with ``dcutil_args``.
+
+    The command ends in ``|| true``: a hook must never block the start or the
+    stop of a pod, also not when dc_util cannot be downloaded.
+
+    :param dcutil_args: The arguments passed to dc_util.
+    """
+    base_url = shlex.quote(config.DCUTIL_BASE_URL)
+    return [
+        "/bin/sh",
+        "-c",
+        (
+            f"DCUTIL_BASE_URL={base_url} &&\n"
+            "ARCH=$(uname -m) &&\n"
+            'curl -fsSLO "${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}" &&\n'
+            'curl -fsSLO "${DCUTIL_BASE_URL}/dc_util-linux-${ARCH}.sha256" &&\n'
+            "sha256sum -c dc_util-linux-${ARCH}.sha256 &&\n"
+            "chmod +x dc_util-linux-${ARCH} &&\n"
+            f"./dc_util-linux-${{ARCH}} {dcutil_args} || true"
+        ),
+    ]
+
+
+def get_dcutil_lifecycle(has_ssl: bool) -> V1Lifecycle:
+    """
+    Return the ``postStart`` and ``preStop`` hooks that run dc_util.
+
+    :param has_ssl: When ``True``, dc_util talks HTTPS to the local CrateDB
+        node, otherwise HTTP.
+    """
+    proto = "https" if has_ssl else "http"
+    return V1Lifecycle(
+        post_start=V1LifecycleHandler(
+            _exec=V1ExecAction(
+                command=get_dcutil_command(f"--reset-routing --proto {proto}")
+            )
+        ),
+        pre_stop=V1LifecycleHandler(
+            _exec=V1ExecAction(
+                command=get_dcutil_command(
+                    "--min-availability PRIMARIES "
+                    f"--timeout {DECOMMISSION_TIMEOUT} --proto {proto}"
+                )
+            )
+        ),
+    )
+
+
 def get_statefulset_containers(
     node_spec: Dict[str, Any],
     http_port: int,
@@ -400,40 +451,7 @@ def get_statefulset_containers(
     )
 
     if config.CLOUD_PROVIDER != CloudProvider.OPENSHIFT:
-        crate_container.lifecycle = V1Lifecycle(
-            post_start=V1LifecycleHandler(
-                _exec=V1ExecAction(
-                    command=[
-                        "/bin/sh",
-                        "-c",
-                        (
-                            "ARCH=$(uname -m) &&\n"
-                            f"curl -sLO {DCUTIL_FILESERVER_URL}/dc_util-linux-${{ARCH}} &&\n"  # noqa
-                            f"curl -sLO {DCUTIL_FILESERVER_URL}/dc_util-linux-${{ARCH}}.sha256 &&\n"  # noqa
-                            "sha256sum -c dc_util-linux-${ARCH}.sha256 &&\n"
-                            "chmod +x dc_util-linux-${ARCH} &&\n"
-                            "./dc_util-linux-${ARCH} --reset-routing || true"
-                        ),
-                    ]
-                )
-            ),
-            pre_stop=V1LifecycleHandler(
-                _exec=V1ExecAction(
-                    command=[
-                        "/bin/sh",
-                        "-c",
-                        (
-                            "ARCH=$(uname -m) &&\n"
-                            f"curl -sLO {DCUTIL_FILESERVER_URL}/dc_util-linux-${{ARCH}} &&\n"  # noqa
-                            f"curl -sLO {DCUTIL_FILESERVER_URL}/dc_util-linux-${{ARCH}}.sha256 &&\n"  # noqa
-                            "sha256sum -c dc_util-linux-${ARCH}.sha256 &&\n"
-                            "chmod +x dc_util-linux-${ARCH} &&\n"
-                            f"./dc_util-linux-${{ARCH}} --min-availability PRIMARIES --timeout {DECOMMISSION_TIMEOUT} || true"  # noqa
-                        ),
-                    ]
-                )
-            ),
-        )
+        crate_container.lifecycle = get_dcutil_lifecycle(has_ssl)
 
     containers = [
         V1Container(
