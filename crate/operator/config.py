@@ -178,7 +178,7 @@ class Config:
     PROMETHEUS_PORT: int = 8080
 
     #: The sql_exporter image to use
-    SQL_EXPORTER_IMAGE: str = "burningalchemist/sql_exporter:0.24.13"
+    SQL_EXPORTER_IMAGE: str = "burningalchemist/sql_exporter:0.24.14"
 
     #: Update the sql_exporter image and configuration of existing clusters
     #: when the operator starts.
