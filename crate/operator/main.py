@@ -35,6 +35,7 @@ from crate.operator.constants import (
     LABEL_PART_OF,
     LABEL_USER_PASSWORD,
     RESOURCE_CRATEDB,
+    SQL_EXPORTER_AUTO_UPDATE_ANNOTATION,
 )
 from crate.operator.handlers.handle_create_cratedb import create_cratedb
 from crate.operator.handlers.handle_create_grand_central import create_grand_central
@@ -64,6 +65,7 @@ from crate.operator.operations import (
 from crate.operator.restore_backup import is_valid_snapshot
 from crate.operator.sql_exporter import (
     sql_exporter_auto_update_enabled,
+    sql_exporter_update_skipped,
     update_sql_exporter,
 )
 from crate.operator.utils import crate
@@ -166,6 +168,7 @@ async def cluster_create(
 async def sql_exporter_update(
     namespace: str,
     name: str,
+    annotations: kopf.Annotations,
     logger: logging.Logger,
     **_kwargs,
 ):
@@ -173,6 +176,12 @@ async def sql_exporter_update(
     Brings the SQL exporter of clusters that exist when the operator starts
     to the image and configuration the operator ships.
     """
+    if sql_exporter_update_skipped(annotations):
+        logger.info(
+            "Skipping the SQL exporter update, %s is false.",
+            SQL_EXPORTER_AUTO_UPDATE_ANNOTATION,
+        )
+        return
     await raise_on_namespace_terminating(namespace)
     await update_sql_exporter(namespace, name, logger)
 

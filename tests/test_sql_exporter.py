@@ -52,6 +52,7 @@ from crate.operator.config import config
 from crate.operator.constants import (
     LABEL_COMPONENT,
     LABEL_NAME,
+    SQL_EXPORTER_AUTO_UPDATE_ANNOTATION,
     SQL_EXPORTER_CONFIG_HASH_ANNOTATION,
     SQL_EXPORTER_CONFIG_HASH_KEY,
     SQL_EXPORTER_CONTAINER,
@@ -171,6 +172,45 @@ def test_auto_update_is_not_run_on_openshift(enabled, provider, expected):
         mock.patch.object(config, "CLOUD_PROVIDER", provider),
     ):
         assert sql_exporter.sql_exporter_auto_update_enabled() is expected
+
+
+@pytest.mark.parametrize(
+    "annotations, expected",
+    [
+        (None, False),
+        ({}, False),
+        ({SQL_EXPORTER_AUTO_UPDATE_ANNOTATION: "false"}, True),
+        ({SQL_EXPORTER_AUTO_UPDATE_ANNOTATION: " False "}, True),
+        ({SQL_EXPORTER_AUTO_UPDATE_ANNOTATION: "true"}, False),
+        ({SQL_EXPORTER_AUTO_UPDATE_ANNOTATION: ""}, False),
+        ({"unrelated": "false"}, False),
+    ],
+)
+def test_update_is_skipped_only_for_a_false_annotation(annotations, expected):
+    assert sql_exporter.sql_exporter_update_skipped(annotations) is expected
+
+
+@pytest.mark.parametrize(
+    "annotations, updated",
+    [
+        ({SQL_EXPORTER_AUTO_UPDATE_ANNOTATION: "false"}, False),
+        ({SQL_EXPORTER_AUTO_UPDATE_ANNOTATION: "true"}, True),
+        ({}, True),
+    ],
+)
+async def test_handler_leaves_a_cluster_with_the_annotation_alone(annotations, updated):
+    from crate.operator import main
+
+    with (
+        mock.patch.object(main, "update_sql_exporter") as update,
+        mock.patch.object(main, "raise_on_namespace_terminating") as terminating,
+    ):
+        await main.sql_exporter_update(
+            namespace="ns", name="c", annotations=annotations, logger=LOGGER
+        )
+
+    assert update.await_count == int(updated)
+    assert terminating.await_count == int(updated)
 
 
 async def test_pod_up_to_date_is_left_alone(apis):
