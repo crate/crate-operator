@@ -37,6 +37,9 @@ LABEL_NODE_DATA = f"{API_GROUP}/node-data"
 LABEL_USER_PASSWORD = f"operator.{API_GROUP}/user-password"
 
 SQL_EXPORTER_CONTAINER = "sql-exporter"
+#: Set to ``"false"`` on a CrateDB resource to keep the SQL exporter auto
+#: update away from that cluster.
+SQL_EXPORTER_AUTO_UPDATE_ANNOTATION = f"operator.{API_GROUP}/sql-exporter-auto-update"
 #: ConfigMap key holding a hash over the SQL exporter configuration files.
 SQL_EXPORTER_CONFIG_HASH_KEY = "config-hash"
 #: Pod annotation holding the hash of the configuration the SQL exporter of

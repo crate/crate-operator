@@ -22,7 +22,7 @@
 import asyncio
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 import kopf
 from aiohttp.client_exceptions import WSServerHandshakeError
@@ -40,6 +40,7 @@ from crate.operator.config import config
 from crate.operator.constants import (
     LABEL_COMPONENT,
     LABEL_NAME,
+    SQL_EXPORTER_AUTO_UPDATE_ANNOTATION,
     SQL_EXPORTER_CONFIG_HASH_ANNOTATION,
     SQL_EXPORTER_CONFIG_HASH_KEY,
     SQL_EXPORTER_CONTAINER,
@@ -86,6 +87,11 @@ def sql_exporter_auto_update_enabled() -> bool:
         config.SQL_EXPORTER_AUTO_UPDATE
         and config.CLOUD_PROVIDER != CloudProvider.OPENSHIFT
     )
+
+
+def sql_exporter_update_skipped(annotations: Optional[Mapping[str, str]]) -> bool:
+    value = (annotations or {}).get(SQL_EXPORTER_AUTO_UPDATE_ANNOTATION, "")
+    return value.strip().lower() == "false"
 
 
 def _label_selector(name: str) -> str:
