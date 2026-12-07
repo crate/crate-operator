@@ -5,6 +5,8 @@ Changelog
 Unreleased
 ----------
 
+* Bumped sql_exporter to ``0.24.14`` for CVE fixes.
+
 * Added ``SQL_EXPORTER_AUTO_UPDATE``. When enabled, the operator updates the
   sql_exporter image and configuration of existing clusters when it starts,
   restarting only the ``sql-exporter`` container, one pod at a time. The
