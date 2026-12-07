@@ -5,6 +5,16 @@ Changelog
 Unreleased
 ----------
 
+* Added ``SQL_EXPORTER_AUTO_UPDATE``. When enabled, the operator updates the
+  sql_exporter image and configuration of existing clusters when it starts,
+  restarting only the ``sql-exporter`` container, one pod at a time. The
+  number of clusters updated at once is set with
+  ``SQL_EXPORTER_UPDATE_CONCURRENCY``. It is not available on OpenShift.
+
+* Added the ``operator.cloud.crate.io/sql-exporter-auto-update`` annotation.
+  Set to ``"false"`` on a CrateDB resource, it keeps the SQL exporter auto
+  update away from that cluster.
+
 2.66.1 (2026-11-24)
 -------------------
 
