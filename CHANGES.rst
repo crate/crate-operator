@@ -5,6 +5,9 @@ Changelog
 Unreleased
 ----------
 
+2.67.0 (2026-12-10)
+-------------------
+
 * Bumped sql_exporter to ``0.24.14`` for CVE fixes.
 
 * Added ``SQL_EXPORTER_AUTO_UPDATE``. When enabled, the operator updates the
