@@ -2,6 +2,23 @@ apiVersion: v1
 entries:
   crate-operator:
   - apiVersion: v2
+    appVersion: 2.67.0
+    created: "2026-12-10T09:36:20.514187462Z"
+    dependencies:
+    - condition: crate-operator-crds.enabled
+      name: crate-operator-crds
+      repository: file://../crate-operator-crds
+      version: 2.67.0
+    description: Crate Operator - Helm chart for installing and upgrading Crate Operator.
+    digest: 9a0babb79e4a55175d51082d9edc3bf371393abe03de59b5d811a9d10cd19fcf
+    maintainers:
+    - name: Crate.io
+    name: crate-operator
+    type: application
+    urls:
+    - https://github.com/crate/crate-operator/releases/download/crate-operator-2.67.0/crate-operator-2.67.0.tgz
+    version: 2.67.0
+  - apiVersion: v2
     appVersion: 2.66.1
     created: "2026-11-24T13:14:09.170714931Z"
     dependencies:
@@ -1244,6 +1261,19 @@ entries:
     version: 2.14.0
   crate-operator-crds:
   - apiVersion: v2
+    appVersion: 2.67.0
+    created: "2026-12-10T09:36:20.775978859Z"
+    description: Crate Operator CRDs - Helm chart for installing and upgrading Custom
+      Resource Definitions (CRDs) for the Crate Operator.
+    digest: e1ca63656ba8c8e38753ab7c5ca280c1ef4a4d950c7f4012f40ecf1a8090cc53
+    maintainers:
+    - name: Crate.io
+    name: crate-operator-crds
+    type: application
+    urls:
+    - https://github.com/crate/crate-operator/releases/download/crate-operator-crds-2.67.0/crate-operator-crds-2.67.0.tgz
+    version: 2.67.0
+  - apiVersion: v2
     appVersion: 2.66.1
     created: "2026-11-24T13:14:09.338076168Z"
     description: Crate Operator CRDs - Helm chart for installing and upgrading Custom
@@ -2192,4 +2222,4 @@ entries:
     urls:
     - https://github.com/crate/crate-operator/releases/download/crate-operator-crds-2.14.0/crate-operator-crds-2.14.0.tgz
     version: 2.14.0
-generated: "2026-11-24T13:14:09.339338815Z"
+generated: "2026-12-10T09:36:20.776402927Z"
