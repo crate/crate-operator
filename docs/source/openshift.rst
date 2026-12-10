@@ -22,9 +22,10 @@ The operator adapts to these constraints when ``CLOUD_PROVIDER`` is set to
   owner references because the StatefulSet controller lacks permission
   to set finalizers on PVCs in OpenShift.
 - **Lifecycle hooks disabled**: The ``postStart`` and ``preStop`` hooks
-  (used for ``dc_util`` routing and graceful decommission) are disabled
-  because they download binaries from an external server, which may not
-  be reachable from OpenShift pods.
+  (used for ``dc_util`` routing and graceful decommission, see
+  :ref:`concepts-dc-util`) are disabled because they download binaries from
+  an external server, which may not be reachable from OpenShift pods.
+  Setting :envvar:`DCUTIL_BASE_URL` does not enable them on OpenShift.
 
 .. warning::
 
@@ -32,7 +33,10 @@ The operator adapts to these constraints when ``CLOUD_PROVIDER`` is set to
    decommission (``dc_util --min-availability PRIMARIES``) is **not
    performed** on OpenShift. During rolling updates or pod evictions,
    shard availability may be temporarily reduced. Plan maintenance
-   windows accordingly and monitor shard replication status.
+   windows accordingly and monitor shard replication status. See
+   :ref:`kubernetes-maintenance` for a manual procedure for node
+   maintenance. It does not cover rolling updates that the operator
+   performs itself.
 
 
 Architecture Changes
@@ -551,7 +555,8 @@ Limitations
 - **No graceful decommission on pod eviction**: The ``preStop`` lifecycle
   hook (``dc_util --min-availability PRIMARIES``) is disabled on
   OpenShift. Rolling updates and node drains may temporarily reduce shard
-  availability. Monitor ``sys.shards`` during maintenance.
+  availability. Monitor ``sys.shards`` during maintenance, or follow
+  :ref:`kubernetes-maintenance`.
 - **``CLOUD_PROVIDER`` is exclusive**: Setting ``openshift`` means
   cloud-specific features for ``aws``, ``azure``, or ``gcp`` (e.g.,
   zone awareness attribute auto-detection) are not active. You can still
