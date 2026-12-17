@@ -126,7 +126,8 @@ pod still uses the hooks it was created with, also when it stops. So during
 the next rolling restart, each pod stops with its old hooks, and comes back
 with the new ones. To have the new hooks in place before an upgrade, restart
 the pods before it, one at a time, and wait for the cluster to be ``GREEN``
-again in between.
+again in between. :ref:`kubernetes-maintenance` describes a safe way to do
+this.
 
 
 5. Verify
