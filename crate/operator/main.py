@@ -54,6 +54,7 @@ from crate.operator.handlers.handle_update_user_password_secret import (
     update_user_password_secret,
 )
 from crate.operator.handlers.handle_upgrade_grand_central import upgrade_grand_central
+from crate.operator.health import start_health_server
 from crate.operator.kube_auth import login_via_kubernetes_asyncio
 from crate.operator.operations import (
     DELAY_CRONJOB,
@@ -115,8 +116,13 @@ async def startup(settings: kopf.OperatorSettings, **_kwargs):
     # Wait for that many seconds between watching events
     settings.watching.reconnect_backoff = 2.0
 
-    # Only start the prometheus server in non-testing mode.
+    # Post the log messages of the handlers as Kubernetes events, for them to show
+    # up in ``kubectl describe cratedb``. Kopf stopped doing so by default in 1.44.
+    settings.posting.loggers = True
+
+    # Only start the health and prometheus servers in non-testing mode.
     if not config.TESTING:
+        await start_health_server()
         start_http_server(config.PROMETHEUS_PORT)
 
 

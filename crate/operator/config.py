@@ -181,6 +181,14 @@ class Config:
     #: The port on which prometheus exposes metrics
     PROMETHEUS_PORT: int = 8080
 
+    #: The port on which the operator serves its ``/healthz`` endpoint
+    HEALTH_PORT: int = 8081
+
+    #: Time in seconds without any activity on the watch-stream of a resource,
+    #: after which ``/healthz`` reports the operator as unhealthy. Must be higher
+    #: than the watch timeouts set in ``crate.operator.main.startup``.
+    HEALTH_STALE_AFTER_SECONDS: int = 600
+
     #: The sql_exporter image to use
     SQL_EXPORTER_IMAGE: str = "burningalchemist/sql_exporter:0.24.14"
 
@@ -482,6 +490,16 @@ class Config:
                 f"Invalid {self._prefix}PROMETHEUS_PORT="
                 f"'{cratedb_status_interval}'. Needs to be a positive integer."
             )
+
+        for setting in ("HEALTH_PORT", "HEALTH_STALE_AFTER_SECONDS"):
+            value = self.env(setting, default=str(getattr(self, setting)))
+            try:
+                setattr(self, setting, int(value))
+            except ValueError:
+                raise ConfigurationError(
+                    f"Invalid {self._prefix}{setting}='{value}'. "
+                    "Needs to be a positive integer."
+                )
 
         update_timeout = self.env(
             "CLUSTER_UPDATE_TIMEOUT", default=str(self.CLUSTER_UPDATE_TIMEOUT)

@@ -55,5 +55,13 @@ spec:
           value: "3600"
         image: "crate/crate-operator:latest"
         imagePullPolicy: Always
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 10
         name: crate-operator
       serviceAccountName: crate-operator
