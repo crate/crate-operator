@@ -168,6 +168,24 @@ expected to use upper case letters and must be prefixed with
    The default value is ``crate-standard``. The Helm chart sets it to
    ``default``.
 
+.. envvar:: HEALTH_PORT
+
+   The port on which the operator serves its ``/healthz`` endpoint. It responds
+   with HTTP 503 once the operator stopped watching one of its resources, and
+   is meant to be used in a ``livenessProbe``. If you change the port, adjust
+   the probe as well.
+
+   The default value is ``8081``.
+
+.. envvar:: HEALTH_STALE_AFTER_SECONDS
+
+   The operator reconnects to the Kubernetes API every few minutes to watch for
+   changes. If it neither reconnected nor received any data for this many
+   seconds, ``/healthz`` considers the operator to be stuck. Don't use a value
+   lower than ``310``.
+
+   The default value is ``600`` seconds.
+
 .. envvar:: IMAGE_PULL_SECRETS
 
    A comma-separated list of Kubernetes image pull secrets. Each Kubernetes

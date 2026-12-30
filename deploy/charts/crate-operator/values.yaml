@@ -53,6 +53,18 @@ rbac:
 
 podAnnotations: {}
 
+# Restarts the operator once it stops watching a resource. Requires operator
+# version 2.68.0 or newer. Set to `null` to disable, e.g. for older versions.
+# The port needs to match `CRATEDB_OPERATOR_HEALTH_PORT`.
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: 8081
+  initialDelaySeconds: 30
+  periodSeconds: 15
+  timeoutSeconds: 10
+  failureThreshold: 3
+
 resources:
   limits:
     cpu: 250m

@@ -5,6 +5,13 @@ Changelog
 Unreleased
 ----------
 
+* Upgraded ``kopf`` to ``1.45.2``.
+
+* Added a ``/healthz`` endpoint on port ``8081`` and a ``livenessProbe`` to
+  restart the operator when it stops watching a resource.
+
+* Dropped support for Python ``3.10``.
+
 * Documented how to upgrade or replace Kubernetes nodes running CrateDB
   safely.
 
