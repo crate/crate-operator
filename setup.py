@@ -55,7 +55,7 @@ setup(
         "kopf==1.37.1",
         "kubernetes-asyncio==31.1.0",
         "PyYAML<7.0",
-        "prometheus_client==0.26.0",
+        "prometheus_client==0.27.0",
         "aiohttp==3.14.5",
         "verlib2==26.2",
         "wrapt==2.5.2",
