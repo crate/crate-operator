@@ -73,7 +73,7 @@ setup(
             "pytest==9.2.0",
             "pytest-aiohttp==1.0.5",
             "pytest-asyncio==1.5.0",
-            "pytest-xdist==3.8.0",  # enables parallel testing
+            "pytest-xdist==3.9.0",  # enables parallel testing
             "pytest-rerunfailures==16.7",  # retry flaky k8s/e2e tests
             "filelock==4.1.0",  # used for locks when running in parallel mode
         ],
